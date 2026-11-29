@@ -5,7 +5,7 @@
 body{font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;background:linear-gradient(180deg,#0f2a4a,#163f6b);color:#fff;min-height:100vh;padding:24px 16px 40px;text-align:center}
 h1{font-size:26px;font-weight:900}
 .sub{color:#bcd6f2;font-size:15px;margin-top:6px}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:560px;margin:22px auto 0}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;max-width:680px;margin:22px auto 0}
 @media(max-width:420px){.grid{grid-template-columns:repeat(2,1fr)}}
 .card{aspect-ratio:3/4;perspective:900px;cursor:pointer}
 .in{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
@@ -26,12 +26,12 @@ button.g{background:rgba(255,255,255,.15);color:#fff}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 </style></head><body>
 <h1>🎾 테니홀릭 행운권</h1>
-<div class="sub">카드 8장 중 <b>딱 1장</b>만 당첨! 한 사람씩 골라서 눌러 주세요</div>
+<div class="sub">카드 10장 중 <b>딱 1장</b>만 당첨! 한 사람씩 골라서 눌러 주세요</div>
 <div class="grid" id="g"></div>
 <div class="msg" id="m"></div>
 <div class="btns"><button class="g" id="all">남은 카드 모두 공개</button><button id="re">새로 섞기</button></div>
 <script>
-const N=8;let win,done;
+const N=10;let win,done;
 const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
 function deal(){
   win=rnd(N);done=false;const g=document.getElementById('g');g.innerHTML='';document.getElementById('m').textContent='';
