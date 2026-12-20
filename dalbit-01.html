@@ -77,14 +77,16 @@ h1{font-size:22px;margin:8px 0 2px}
 .acts button.ok.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .acts button.fail.on{background:#e03131;border-color:#e03131;color:#fff}
 .task.done{opacity:.75}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:10px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:10px}
 .cal .h{font-size:11px;color:var(--sub);text-align:center;padding:2px 0}
 .cal .h.sun{color:#e03131}.cal .h.sat{color:var(--wd)}
 .cal .c{min-height:56px;border-radius:8px;background:#faf8f4;padding:3px 2px;text-align:center;font-size:12px;color:var(--sub)}
 .cal .c.has{background:#fff;border:1px solid var(--line);color:var(--ink);cursor:pointer}
 .cal .c .n{font-weight:700;font-size:14px}
-.cal .c .b{display:flex;justify-content:center;gap:2px;margin-top:3px}
-.cal .c .b i{font-style:normal;font-size:13px;font-weight:800;min-width:20px;padding:2px 0;border-radius:5px;background:#e9ecef;color:#868e96}
+.cal .c .b{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;margin-top:3px}
+.cal .c .b i{font-style:normal;font-size:12px;font-weight:800;min-width:17px;padding:1px 0;border-radius:5px;background:#e9ecef;color:#868e96}
+.cal .c .b i.pt{background:#d3f9d8;color:#2b8a3e;outline:1px dashed #2b8a3e;outline-offset:-1px}
+.cal .c.short{border-color:#ffa8a8;background:#fff5f5}
 .cal .c .b i.ok{background:var(--ok);color:#fff}.cal .c .b i.fail{background:#e03131;color:#fff}
 .legend{display:flex;gap:12px;font-size:14px;color:var(--sub);margin-top:6px;justify-content:center}
 .legend i{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:3px;vertical-align:-1px}
@@ -200,26 +202,44 @@ function renderBoard(){
   const fails=SLOTS.filter(x=>ST[x.id]&&ST[x.id].s==='fail');
   const xs=extras();
   let h=`<div class="sum">${MON} 예약 현황 <span>${ok}/${SLOTS.length}칸 잡음${xs.length?` · 추가 ${xs.length}칸`:''}</span></div>`;
-  if(fails.length)h+=`<div class="alarm"><b>❌ 놓친 칸 · 시간 되는 분 도와주세요</b>${fails.map(x=>`<div>${x.label} ${hr(x)} <span style="font-weight:400">(${ST[x.id].by})</span></div>`).join('')}</div>`;
+  const shorts=DAYS.map(dayOf).map(d=>({d,I:dayInfo(d)})).filter(o=>o.I.short);
+  if(shorts.length)h+=`<div class="alarm"><b>❌ 아직 부족한 날 · 시간 되는 분 도와주세요</b>${shorts.map(({d,I})=>`<div>${M}/${d}(${WK[new Date(Y,M-1,d).getDay()]}) ${p2(I.A)}-${p2(I.B)}시 · ${I.short}면 부족${I.full.length?` <span style="font-weight:400">(지금 ${I.full.join('·')}번)</span>`:''}</div>`).join('')}</div>`;
   h+=calendar();
   h+=`<div class="net">${online?'● 실시간 연결됨':'○ 연결 중…'}</div>`;
   $('#board').innerHTML=h;
   $('#board').querySelectorAll('.c.has').forEach(c=>c.onclick=()=>{tab(false);const el=document.getElementById('d'+c.dataset.d);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})});
 }
 
+// 하루 정리: 같은 코트가 담당 칸·추가 칸으로 두 번 적혀도 하나로 합친다
+function dayInfo(d){
+  const xs=SLOTS.filter(x=>dayOf(x.d)===d);
+  const ex=extras().filter(x=>x.m===M&&x.d===d);
+  const A=xs.length?xs[0].a:null,B=xs.length?xs[0].b:null;
+  const full=new Map(),part=[];
+  for(const x of xs){const v=ST[x.id];if(v&&v.s==='ok'){const c=courtOf(x.id);const n=c?+c.n:x.c;full.set(n,v.by)}}
+  for(const x of ex){
+    const a=+x.a,b=+x.b;
+    if(A==null||(a<=A&&b>=B)){if(!full.has(+x.c))full.set(+x.c,x.by)}
+    else part.push({c:+x.c,a,b,by:x.by});
+  }
+  const wait=xs.filter(x=>!ST[x.id]&&!full.has(x.c));
+  const short=Math.max(0,xs.length-full.size-wait.length);
+  return {xs,A,B,full:[...full.keys()].sort((p,q)=>p-q),fullBy:full,part,wait,short};
+}
 function calendar(){
-  const ex={};for(const x of extras())if(x.m===M)(ex[x.d]=ex[x.d]||[]).push(x);
-  const by={};for(const x of SLOTS){const d=dayOf(x.d);(by[d]=by[d]||[]).push(x)}
   let h='<div class="cal">'+WK.map((w,i)=>`<div class="h ${i==0?'sun':i==6?'sat':''}">${w}</div>`).join('');
   const first=new Date(Y,M-1,1).getDay(),last=new Date(Y,M,0).getDate();
   for(let i=0;i<first;i++)h+='<div></div>';
   for(let d=1;d<=last;d++){
-    const xs=by[d]||[];
-    if(!xs.length&&!ex[d]){h+=`<div class="c"><div class="n">${d}</div></div>`;continue}
-    const b=xs.map(x=>{const v=ST[x.id];const c=v&&v.s==='ok'&&courtOf(x.id);return `<i class="${v?v.s:''}">${c?c.n:x.c}</i>`}).join('')+(ex[d]||[]).map(x=>`<i class="x">${x.c}</i>`).join('');
-    h+=`<div class="c has" data-d="${d}"><div class="n">${d}</div><div class="b">${b}</div></div>`;
+    const I=dayInfo(d);
+    if(!I.xs.length&&!I.full.length&&!I.part.length){h+=`<div class="c"><div class="n">${d}</div></div>`;continue}
+    const b=I.full.map(n=>`<i class="ok">${n}</i>`).join('')
+      +I.part.map(x=>`<i class="pt" title="${p2(x.a)}-${p2(x.b)}시">${x.c}</i>`).join('')
+      +I.wait.map(x=>`<i>${x.c}</i>`).join('')
+      +Array.from({length:I.short},()=>'<i class="fail">!</i>').join('');
+    h+=`<div class="c has${I.short?' short':''}" data-d="${d}"><div class="n">${d}</div><div class="b">${b}</div></div>`;
   }
-  return h+'</div><div class="legend"><span><i style="background:#e9ecef"></i>대기</span><span><i style="background:var(--ok)"></i>잡음</span><span><i style="background:#e03131"></i>실패</span><span><i style="background:#7048e8"></i>추가</span><span>숫자 = 코트</span></div>';
+  return h+'</div><div class="legend"><span><i style="background:var(--ok)"></i>잡음</span><span><i style="background:#d3f9d8;outline:1px dashed #2b8a3e"></i>일부 시간</span><span><i style="background:#e9ecef"></i>대기</span><span><i style="background:#e03131"></i>부족</span><span>숫자 = 코트</span></div>';
 }
 
 function cnum(x){
@@ -233,13 +253,15 @@ function acts(x){const v=ST[x.id]||{};return cnum(x)+`<div class="acts"><button 
 
 function renderDate(){
   let h='';
-  for(const d of DAYS){
-    const xs=SLOTS.filter(x=>x.d===d);
-    h+=`<div class="day" id="d${dayOf(d)}"><h3>${d}(${wk(d)}) ${tagOf(d)} <span style="font-weight:400;color:var(--sub);font-size:14px">${hr(xs[0])}</span></h3>`+
-      xs.map(x=>`<div class="row"><div class="ct">${x.c}번</div><div class="who"><span class="m">${nm(x.p)}</span>${chip(x.id)}</div></div>`).join('')+'</div>';
+  const xsAll=extras().filter(x=>x.m===M);
+  const days=[...new Set([...DAYS.map(dayOf),...xsAll.map(x=>x.d)])].sort((a,b)=>a-b);
+  for(const d of days){
+    const ds=`${M}/${d}`,xs=SLOTS.filter(x=>x.d===ds),ex=xsAll.filter(x=>x.d===d);
+    const head=xs.length?` <span style="font-weight:400;color:var(--sub);font-size:14px">${hr(xs[0])}</span>`:'';
+    h+=`<div class="day" id="d${d}"><h3>${ds}(${WK[new Date(Y,M-1,d).getDay()]}) ${xs.length?tagOf(ds):''}${head}</h3>`+
+      xs.map(x=>`<div class="row"><div class="ct">${x.c}번</div><div class="who"><span class="m">${nm(x.p)}</span>${chip(x.id)}</div></div>`).join('')+
+      ex.map(x=>`<div class="row"><div class="ct">${x.c}번</div><div class="who"><span class="m">${nm(x.by)}</span><span class="st ok">추가 ${x.a}-${x.b}시</span></div></div>`).join('')+'</div>';
   }
-  const xs=extras();
-  if(xs.length){h+='<div class="sec">추가로 잡은 칸</div><div class="day">'+xs.map(x=>`<div class="row"><div class="ct">${x.m}/${x.d}</div><div class="who"><span class="m">${x.c}번 코트 ${x.a}-${x.b}시</span> <span class="x">· ${nm(x.by)}</span></div></div>`).join('')+'</div>';}
   $('#vDate').innerHTML=h;
 }
 
